@@ -1,6 +1,7 @@
 use std::fmt::Display;
 use std::fs::File;
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const COOKIE: &str = include_str!(".aoc-cookie");
 const YEAR: u32 = 2026;
@@ -64,7 +65,37 @@ impl PuzzleSource {
 }
 
 pub trait Day<const NUMBER: u8> {
-    fn evaluate(&self, dummy: bool) {
+    fn time<F, R>(&self, label: &str, f: F, loop_count: u128)
+    where
+        F: Fn() -> R,
+        R: Display,
+    {
+        let start = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+        println!("{}: {}", label, f());
+        for _ in 1..loop_count {
+            f();
+        }
+        let micros = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_micros()
+            - start.as_micros();
+        if loop_count > 1 {
+            println!("{} µs ({} loops)", micros / loop_count, loop_count);
+        } else {
+            println!("{} µs", micros);
+        }
+    }
+
+    fn evaluate(&self) {
+        self.evaluate_averaged(false, 1);
+    }
+
+    fn evaluate_with_dummy(&self) {
+        self.evaluate_averaged(true, 1);
+    }
+
+    fn evaluate_averaged(&self, dummy: bool, loop_count: u128) {
         println!("===== AOC {YEAR} / DAY {NUMBER:02} =====");
         let source: PuzzleSource = if dummy {
             PuzzleSource {
@@ -74,8 +105,9 @@ pub trait Day<const NUMBER: u8> {
             PuzzleSource::for_day(NUMBER)
         };
 
-        println!("Part 1: {}", self.part1(&source));
-        println!("Part 2: {}", self.part2(&source));
+        self.time("Part 1", || self.part1(&source), loop_count);
+        println!();
+        self.time("Part 2", || self.part2(&source), loop_count);
     }
 
     fn part1(&self, source: &PuzzleSource) -> impl Display;

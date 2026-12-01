@@ -49,5 +49,6 @@ impl Day<1> for Day01 {
 }
 
 fn main() {
-    Day01.evaluate(false);
+    // Day01.evaluate();
+    Day01.evaluate_averaged(false, 2048);
 }
