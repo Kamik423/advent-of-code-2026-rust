@@ -1,0 +1,8 @@
+[package]
+name = "aoc26"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+itertools = "0.15.0"
+reqwest = { version = "0.13.5", features = ["blocking"] }
