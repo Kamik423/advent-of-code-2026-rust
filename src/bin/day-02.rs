@@ -86,6 +86,6 @@ impl Day<2> for Day02 {
 }
 
 fn main() {
-    Day02.evaluate();
+    Day02.evaluate_averaged(false, 2_usize.pow(16));
     // Day02.evaluate_with_dummy();
 }

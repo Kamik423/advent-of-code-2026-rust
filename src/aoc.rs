@@ -1,7 +1,7 @@
 use std::fmt::Display;
 use std::fs::File;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime};
 
 const COOKIE: &str = include_str!(".aoc-cookie");
 const YEAR: u32 = 2026;
@@ -65,25 +65,34 @@ impl PuzzleSource {
 }
 
 pub trait Day<const NUMBER: u8> {
-    fn time<F, R>(&self, label: &str, f: F, loop_count: u128)
+    fn format_time(duration: Duration) -> String {
+        if duration.as_nanos() < 10_000 {
+            format!("{} ns", duration.as_nanos())
+        } else if duration.as_micros() < 10_000 {
+            format!("{} µs", duration.as_micros())
+        } else if duration.as_millis() < 10_000 {
+            format!("{} ms", duration.as_millis())
+        } else {
+            format!("{} s", duration.as_secs())
+        }
+    }
+
+    fn time<F, R>(&self, label: &str, f: F, loop_count: usize)
     where
         F: Fn() -> R,
         R: Display,
     {
-        let start = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
         println!("{}: {}", label, f());
-        for _ in 1..loop_count {
+
+        let start = SystemTime::now();
+        for _ in 0..loop_count {
             f();
         }
-        let micros = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_micros()
-            - start.as_micros();
+        let duration = SystemTime::now().duration_since(start).unwrap() / (loop_count as u32);
         if loop_count > 1 {
-            println!("{} µs ({} loops)", micros / loop_count, loop_count);
+            println!("{} ({} loops)", Self::format_time(duration), loop_count);
         } else {
-            println!("{} µs", micros);
+            println!("{}", Self::format_time(duration));
         }
     }
 
@@ -95,7 +104,7 @@ pub trait Day<const NUMBER: u8> {
         self.evaluate_averaged(true, 1);
     }
 
-    fn evaluate_averaged(&self, dummy: bool, loop_count: u128) {
+    fn evaluate_averaged(&self, dummy: bool, loop_count: usize) {
         println!("===== AOC {YEAR} / DAY {NUMBER:02} =====");
         let source: PuzzleSource = if dummy {
             PuzzleSource {
