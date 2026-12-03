@@ -82,15 +82,18 @@ pub trait Day<const NUMBER: u8> {
         F: Fn() -> R,
         R: Display,
     {
-        println!("{}: {}", label, f());
-
         let start = SystemTime::now();
-        for _ in 0..loop_count {
+        println!("{}: {}", label, f());
+        for _ in 1..loop_count {
             f();
         }
         let duration = SystemTime::now().duration_since(start).unwrap() / (loop_count as u32);
         if loop_count > 1 {
-            println!("{} ({} loops)", Self::format_time(duration), loop_count);
+            println!(
+                "{} ({} averaging loops)",
+                Self::format_time(duration),
+                loop_count
+            );
         } else {
             println!("{}", Self::format_time(duration));
         }
