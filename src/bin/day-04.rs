@@ -5,12 +5,35 @@ use std::fmt::Display;
 
 pub struct Day04;
 
-const COLORS: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Color {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Violet,
+}
 
-type Code = Vec<Option<usize>>;
+impl Color {
+    fn from_char(c: char) -> Option<Self> {
+        match c {
+            'r' => Some(Color::Red),
+            'o' => Some(Color::Orange),
+            'y' => Some(Color::Yellow),
+            'g' => Some(Color::Green),
+            'b' => Some(Color::Blue),
+            'v' => Some(Color::Violet),
+            '?' => None,
+            _ => panic!("Invalid color character: {}", c),
+        }
+    }
+}
+
+type Code = Vec<Option<Color>>;
 
 fn parse_code(line: impl Iterator<Item = char>) -> Code {
-    line.map(|c| COLORS.iter().position(|&x| x == c)).collect()
+    line.map(|c| Color::from_char(c)).collect()
 }
 
 fn minimum_length_to_match(code: &Code) -> usize {
