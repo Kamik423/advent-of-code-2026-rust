@@ -31,7 +31,7 @@ impl Button {
 
 impl Button {
     fn from_code(command: &str) -> Self {
-        let syntax = command.trim_matches(|c| c == '[' || c == ']');
+        let syntax = command.strip_circumfix("[", "]").unwrap_or("");
         if syntax.starts_with('*') {
             Button::Multiply(syntax.trim_start_matches('*').parse().unwrap())
         } else if syntax.starts_with('/') {
