@@ -62,6 +62,10 @@ impl PuzzleSource {
             content: full_string,
         }
     }
+
+    pub fn from_string(content: String) -> Self {
+        Self { content }
+    }
 }
 
 pub trait Day<const NUMBER: u8> {
