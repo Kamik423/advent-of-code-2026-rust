@@ -1,7 +1,7 @@
 use aoc26::aoc::{Day, PuzzleSource};
 use itertools::Itertools;
 use std::{
-    cmp::Ordering::Equal,
+    cmp::Ordering::{self, Equal},
     fmt::{Debug, Display},
 };
 
@@ -9,63 +9,121 @@ pub struct Day11;
 
 type N = i128;
 
-fn max_ignoring_none(a: Option<N>, b: Option<N>) -> Option<N> {
-    match (a, b) {
-        (Some(x), Some(y)) => Some(x.max(y)),
-        (Some(x), None) => Some(x),
-        (None, Some(y)) => Some(y),
-        (None, None) => None,
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Bound {
+    UnboundedNegative,
+    UnboundedPositive,
+    Finite(N),
+}
+
+impl Bound {
+    fn negative(self) -> Self {
+        match self {
+            Bound::UnboundedNegative => Bound::UnboundedPositive,
+            Bound::UnboundedPositive => Bound::UnboundedNegative,
+            Bound::Finite(v) => Bound::Finite(-v),
+        }
+    }
+
+    fn add(self, value: N) -> Self {
+        match self {
+            Bound::UnboundedNegative => Bound::UnboundedNegative,
+            Bound::UnboundedPositive => Bound::UnboundedPositive,
+            Bound::Finite(v) => Bound::Finite(v + value),
+        }
+    }
+
+    fn min(self, other: Self) -> Self {
+        match (self, other) {
+            (Bound::UnboundedNegative, _) | (_, Bound::UnboundedNegative) => {
+                Bound::UnboundedNegative
+            }
+            (Bound::UnboundedPositive, b) => b,
+            (a, Bound::UnboundedPositive) => a,
+            (Bound::Finite(a), Bound::Finite(b)) => Bound::Finite(a.min(b)),
+        }
+    }
+
+    fn max(self, other: Self) -> Self {
+        match (self, other) {
+            (Bound::UnboundedPositive, _) | (_, Bound::UnboundedPositive) => {
+                Bound::UnboundedPositive
+            }
+            (Bound::UnboundedNegative, b) => b,
+            (a, Bound::UnboundedNegative) => a,
+            (Bound::Finite(a), Bound::Finite(b)) => Bound::Finite(a.max(b)),
+        }
     }
 }
 
-fn min_ignoring_none(a: Option<N>, b: Option<N>) -> Option<N> {
-    match (a, b) {
-        (Some(x), Some(y)) => Some(x.min(y)),
-        (Some(x), None) => Some(x),
-        (None, Some(y)) => Some(y),
-        (None, None) => None,
+impl Display for Bound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Bound::UnboundedNegative => write!(f, "-∞"),
+            Bound::UnboundedPositive => write!(f, "∞"),
+            Bound::Finite(v) => write!(f, "{}", v),
+        }
+    }
+}
+
+impl Debug for Bound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Bound::UnboundedNegative => write!(f, "-∞"),
+            Bound::UnboundedPositive => write!(f, "∞"),
+            Bound::Finite(v) => write!(f, "{}", v),
+        }
+    }
+}
+
+impl Ord for Bound {
+    fn cmp(&self, other: &Self) -> Ordering {
+        match (self, other) {
+            (Bound::UnboundedNegative, Bound::UnboundedNegative) => Equal,
+            (Bound::UnboundedNegative, _) => Ordering::Less,
+            (_, Bound::UnboundedNegative) => Ordering::Greater,
+            (Bound::UnboundedPositive, Bound::UnboundedPositive) => Equal,
+            (Bound::UnboundedPositive, _) => Ordering::Greater,
+            (_, Bound::UnboundedPositive) => Ordering::Less,
+            (Bound::Finite(a), Bound::Finite(b)) => a.cmp(b),
+        }
+    }
+}
+
+impl PartialOrd for Bound {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 
 #[derive(Clone)]
 struct InputRange {
-    inclusive_lower_bound: Option<N>,
-    inclusive_upper_bound: Option<N>,
+    inclusive_lower_bound: Bound,
+    inclusive_upper_bound: Bound,
 }
 
 impl InputRange {
-    fn contains(&self, value: N) -> bool {
-        self.inclusive_lower_bound.map_or(true, |lb| lb <= value)
-            && self.inclusive_upper_bound.map_or(true, |ub| value <= ub)
-    }
-
     fn size(&self) -> N {
-        if let (Some(lb), Some(ub)) = (self.inclusive_lower_bound, self.inclusive_upper_bound) {
+        if let (Bound::Finite(lb), Bound::Finite(ub)) =
+            (self.inclusive_lower_bound, self.inclusive_upper_bound)
+        {
             ub - lb + 1
         } else {
             panic!("Cannot determine size for an unbounded range")
         }
     }
 
-    fn values(&self) -> Vec<N> {
-        if let (Some(lb), Some(ub)) = (self.inclusive_lower_bound, self.inclusive_upper_bound) {
-            (lb..=ub).collect()
-        } else {
-            panic!("Cannot generate values for an unbounded range");
-        }
-    }
-
     fn negative(&self) -> Self {
         InputRange {
-            inclusive_lower_bound: self.inclusive_upper_bound.map(|v| -v),
-            inclusive_upper_bound: self.inclusive_lower_bound.map(|v| -v),
+            inclusive_lower_bound: self.inclusive_upper_bound.negative(),
+            inclusive_upper_bound: self.inclusive_lower_bound.negative(),
         }
     }
 
     fn adding(&self, value: N) -> Self {
         InputRange {
-            inclusive_lower_bound: self.inclusive_lower_bound.map(|v| v + value),
-            inclusive_upper_bound: self.inclusive_upper_bound.map(|v| v + value),
+            inclusive_lower_bound: self.inclusive_lower_bound.add(value),
+            inclusive_upper_bound: self.inclusive_upper_bound.add(value),
         }
     }
 
@@ -74,23 +132,21 @@ impl InputRange {
     }
 
     fn overlaps(&self, other: &InputRange) -> bool {
-        self.inclusive_lower_bound.map_or(true, |lb| {
-            other.inclusive_upper_bound.map_or(true, |ub| lb <= ub)
-        }) && self.inclusive_upper_bound.map_or(true, |ub| {
-            other.inclusive_lower_bound.map_or(true, |lb| lb <= ub)
-        })
+        self.inclusive_lower_bound <= other.inclusive_upper_bound
+            && other.inclusive_lower_bound <= self.inclusive_upper_bound
     }
 
     fn overlaps_or_touches(&self, other: &InputRange) -> bool {
-        self.inclusive_lower_bound.map_or(true, |lb| {
-            other
-                .inclusive_upper_bound
-                .map_or(true, |ub| lb <= ub || ub + 1 == lb)
-        }) && self.inclusive_upper_bound.map_or(true, |ub| {
-            other
-                .inclusive_lower_bound
-                .map_or(true, |lb| lb <= ub || ub + 1 == lb)
-        })
+        if let (Bound::Finite(lb1), Bound::Finite(ub1)) =
+            (self.inclusive_lower_bound, self.inclusive_upper_bound)
+        {
+            if let (Bound::Finite(lb2), Bound::Finite(ub2)) =
+                (other.inclusive_lower_bound, other.inclusive_upper_bound)
+            {
+                return self.overlaps(other) || ub1 + 1 == lb2 || ub2 + 1 == lb1;
+            }
+        }
+        self.overlaps(other)
     }
 
     fn intersect(&self, other: &InputRange) -> Option<InputRange> {
@@ -98,14 +154,8 @@ impl InputRange {
             None
         } else {
             Some(InputRange {
-                inclusive_lower_bound: max_ignoring_none(
-                    self.inclusive_lower_bound,
-                    other.inclusive_lower_bound,
-                ),
-                inclusive_upper_bound: min_ignoring_none(
-                    self.inclusive_upper_bound,
-                    other.inclusive_upper_bound,
-                ),
+                inclusive_lower_bound: self.inclusive_lower_bound.max(other.inclusive_lower_bound),
+                inclusive_upper_bound: self.inclusive_upper_bound.min(other.inclusive_upper_bound),
             })
         }
     }
@@ -115,21 +165,17 @@ impl InputRange {
             panic!("Cannot union non-overlapping ranges");
         }
         InputRange {
-            inclusive_lower_bound: min_ignoring_none(
-                self.inclusive_lower_bound,
-                other.inclusive_lower_bound,
-            ),
-            inclusive_upper_bound: max_ignoring_none(
-                self.inclusive_upper_bound,
-                other.inclusive_upper_bound,
-            ),
+            inclusive_lower_bound: self.inclusive_lower_bound.min(other.inclusive_lower_bound),
+            inclusive_upper_bound: self.inclusive_upper_bound.max(other.inclusive_upper_bound),
         }
     }
 }
 
 impl Display for InputRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let (Some(lb), Some(ub)) = (self.inclusive_lower_bound, self.inclusive_upper_bound) {
+        if let (Bound::Finite(lb), Bound::Finite(ub)) =
+            (self.inclusive_lower_bound, self.inclusive_upper_bound)
+        {
             if lb == ub {
                 return write!(f, "R[{}]", lb);
             }
@@ -137,10 +183,7 @@ impl Display for InputRange {
         write!(
             f,
             "R[{} – {}]",
-            self.inclusive_lower_bound
-                .map_or_else(|| "X".to_string(), |v| v.to_string()),
-            self.inclusive_upper_bound
-                .map_or_else(|| "X".to_string(), |v| v.to_string())
+            self.inclusive_lower_bound, self.inclusive_upper_bound,
         )
     }
 }
@@ -154,22 +197,22 @@ impl Debug for InputRange {
 impl InputRange {
     fn exactly(value: N) -> Self {
         InputRange {
-            inclusive_lower_bound: Some(value),
-            inclusive_upper_bound: Some(value),
+            inclusive_lower_bound: Bound::Finite(value),
+            inclusive_upper_bound: Bound::Finite(value),
         }
     }
 
     fn below_inclusive(value: N) -> Self {
         InputRange {
-            inclusive_lower_bound: None,
-            inclusive_upper_bound: Some(value),
+            inclusive_lower_bound: Bound::UnboundedNegative,
+            inclusive_upper_bound: Bound::Finite(value),
         }
     }
 
     fn above_inclusive(value: N) -> Self {
         InputRange {
-            inclusive_lower_bound: Some(value),
-            inclusive_upper_bound: None,
+            inclusive_lower_bound: Bound::Finite(value),
+            inclusive_upper_bound: Bound::UnboundedPositive,
         }
     }
 
@@ -178,14 +221,9 @@ impl InputRange {
             .iter()
             .cloned()
             .sorted_by(|a, b| {
-                let cmp = a
-                    .inclusive_lower_bound
-                    .unwrap_or(N::MIN)
-                    .cmp(&b.inclusive_lower_bound.unwrap_or(N::MIN));
+                let cmp = a.inclusive_lower_bound.cmp(&b.inclusive_lower_bound);
                 if cmp == Equal {
-                    a.inclusive_upper_bound
-                        .unwrap_or(N::MAX)
-                        .cmp(&b.inclusive_upper_bound.unwrap_or(N::MAX))
+                    a.inclusive_upper_bound.cmp(&b.inclusive_upper_bound)
                 } else {
                     cmp
                 }
@@ -406,7 +444,7 @@ impl Day<11> for Day11 {
 }
 
 fn main() {
-    Day11.evaluate_averaged(false, 2048);
+    Day11.evaluate_averaged(false, 128);
     // Day11.evaluate();
     // Day11.evaluate_with_dummy();
 }
