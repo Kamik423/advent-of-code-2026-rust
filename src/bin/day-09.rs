@@ -220,7 +220,7 @@ impl Day<9> for Day09 {
             world
                 .iter()
                 .flatten()
-                .filter(|x| matches!(x, Damaged))
+                .filter(|&&x| x == Damaged)
                 .count()
         );
         // println!("{}", format_world(&world, true));
